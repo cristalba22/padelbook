@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "padelbook-multiclub-edge-staging",
+  "main": "./cloudflare/edge-api.js",
+  "compatibility_date": "2026-09-18",
+  "vars": {
+    "NODE_ENV": "production",
+    "PADELBOOK_OPERATING_MODE": "multiclub",
+    "MONGODB_DB_NAME": "padelbook_multiclub_staging",
+    "CLIENT_ORIGIN": "https://padelbook-staging.crisalbavideografo.workers.dev",
+    "PUBLIC_APP_ORIGIN": "https://padelbook-staging.crisalbavideografo.workers.dev"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "MULTICLUB_API", "class_name": "MulticlubApi" }
+    ]
+  },
+  "exports": {
+    "MulticlubApi": { "type": "durable-object", "storage": "sqlite" }
+  }
+}

@@ -29,7 +29,7 @@ import { buildFinanceSummary } from "./financeSummary.mjs";
 import { listMyOrganizations } from "./organizationPortfolio.mjs";
 
 const app = express();
-const DUMMY_PASSWORD_HASH = bcrypt.hashSync("padelbook-login-timing-placeholder", 12);
+const DUMMY_PASSWORD_HASH = "$2b$12$kajUr9U4847n7DuB42BPe.VIt0pgNS9JnYvVQsalhDnhlSvZeD3vy";
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(requestContextMiddleware);
