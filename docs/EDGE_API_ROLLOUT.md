@@ -4,7 +4,7 @@ Render Free suspende la API tras un período sin tráfico. El Worker actual sirv
 
 ## Condiciones para activar la API de Cloudflare
 
-1. Configurar en el Worker las variables `NODE_ENV=production`, `CLIENT_ORIGIN` y `PUBLIC_APP_ORIGIN` del frontend de staging. Cargar como **secretos**, nunca en Git, `MONGODB_URI` (base de staging), `JWT_SECRET` y `API_PROXY_SECRET`. Configurar también `RESEND_API_KEY` y `PASSWORD_RESET_FROM` si se prueba recuperación de contraseña.
+1. Configurar en el Worker las variables `NODE_ENV=production`, `CLIENT_ORIGIN`, `PUBLIC_APP_ORIGIN` y `MONGODB_DB_NAME` del frontend y base de staging. El nombre de base en el archivo de staging es `padelbook_edge_staging` para evitar que el valor por defecto apunte a producción. Cargar como **secretos**, nunca en Git, `MONGODB_URI` (usuario limitado a la base de staging), `JWT_SECRET` y `API_PROXY_SECRET`. Configurar también `RESEND_API_KEY` y `PASSWORD_RESET_FROM` si se prueba recuperación de contraseña.
 2. Confirmar que la base de staging ya tiene sus índices y migraciones. El Durable Object solo conecta; no ejecuta `seedDatabase` ni migraciones por cada reactivación.
 3. En staging, comprobar disponibilidad, registro, inicio/cierre de sesión, recuperación de contraseña, reserva, cancelación, bloqueo simultáneo desde recepción y rechazo de dos reservas para la misma franja. Comprobar también que una petición directa al Worker sin `X-PadelBook-Proxy` sea rechazada.
 4. Medir la primera carga tras inactividad, una carga caliente y los tiempos de lectura/escritura. Revisar errores de CPU y conexiones Atlas. La prueba de arranque sin MongoDB dio 117 ms, pero **no valida** todavía estas operaciones.
