@@ -11,9 +11,6 @@ export class PilotApi extends DurableObject {
   connection = null;
 
   async fetch(request) {
-    if (new URL(request.url).pathname === "/__probe") {
-      return Response.json({ ok: true, runtime: "cloudflare-edge-api" });
-    }
     if (dbState() !== "connected") {
       this.connection ??= connectDb({ initialize: false }).finally(() => {
         this.connection = null;
@@ -31,7 +28,6 @@ export class PilotApi extends DurableObject {
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === "/__probe") return env.PILOT_API.getByName("club-piloto").fetch(request);
     if (path !== "/api" && !path.startsWith("/api/")) {
       return Response.json({ message: "Recurso no encontrado." }, { status: 404 });
     }

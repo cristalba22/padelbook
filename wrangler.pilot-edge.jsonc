@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "padelbook-pilot-edge-api",
+  "main": "./cloudflare/edge-api.js",
+  "compatibility_date": "2026-09-18",
+  "vars": {
+    "NODE_ENV": "production",
+    "MONGODB_DB_NAME": "padelbook_club_piloto",
+    "CLIENT_ORIGIN": "https://padelbook.crisalbavideografo.workers.dev",
+    "PUBLIC_APP_ORIGIN": "https://padelbook.crisalbavideografo.workers.dev"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PILOT_API", "class_name": "PilotApi" }
+    ]
+  },
+  "exports": {
+    "PilotApi": { "type": "durable-object", "storage": "sqlite" }
+  }
+}

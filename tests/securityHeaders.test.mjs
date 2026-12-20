@@ -31,3 +31,20 @@ test("Cloudflare no sirve el HTML de la SPA cuando la API no está configurada",
   assert.equal(response.status, 503);
   assert.equal((await response.json()).message, "La API del club no está configurada.");
 });
+
+test("el binding interno preserva la ruta y el secreto de la API", async () => {
+  let forwarded;
+  const env = {
+    API_PROXY_SECRET: "test-proxy-secret",
+    EDGE_API: { fetch: async (request) => {
+      forwarded = request;
+      return Response.json({ ok: true });
+    } },
+  };
+  const response = await worker.fetch(new Request("https://padelbook.example/api/health?probe=1"), env);
+  assert.equal(response.status, 200);
+  assert.equal(new URL(forwarded.url).pathname, "/api/health");
+  assert.equal(new URL(forwarded.url).search, "?probe=1");
+  assert.equal(forwarded.headers.get("X-PadelBook-Proxy"), env.API_PROXY_SECRET);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});

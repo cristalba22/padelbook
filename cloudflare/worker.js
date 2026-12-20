@@ -12,14 +12,15 @@ export default {
     const requestUrl = new URL(request.url);
     const upstream = apiOrigin(env.API_ORIGIN);
     if (requestUrl.pathname === "/api" || requestUrl.pathname.startsWith("/api/")) {
-      if (!upstream || !env.API_PROXY_SECRET) return Response.json({ message: "La API del club no está configurada." }, { status: 503, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
-      const upstreamUrl = new URL(`${requestUrl.pathname}${requestUrl.search}`, upstream);
+      if ((!upstream && !env.EDGE_API) || !env.API_PROXY_SECRET) return Response.json({ message: "La API del club no está configurada." }, { status: 503, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+      const upstreamUrl = env.EDGE_API ? requestUrl : new URL(`${requestUrl.pathname}${requestUrl.search}`, upstream);
       const headers = new Headers(request.headers);
       headers.set("X-Forwarded-Host", requestUrl.host);
       headers.set("X-PadelBook-Proxy", env.API_PROXY_SECRET);
       if (request.headers.get("CF-Connecting-IP")) headers.set("X-Forwarded-For", request.headers.get("CF-Connecting-IP"));
       const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
-      const upstreamResponse = await fetch(new Request(upstreamUrl, { method: request.method, headers, body, redirect: "manual" }));
+      const upstreamRequest = new Request(upstreamUrl, { method: request.method, headers, body, redirect: "manual" });
+      const upstreamResponse = env.EDGE_API ? await env.EDGE_API.fetch(upstreamRequest) : await fetch(upstreamRequest);
       const responseHeaders = new Headers(upstreamResponse.headers);
       responseHeaders.set("Cache-Control", "no-store");
       responseHeaders.set("X-Content-Type-Options", "nosniff");
