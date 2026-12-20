@@ -8,11 +8,13 @@ Las credenciales de staging (`MONGODB_URI`, `JWT_SECRET`, `API_PROXY_SECRET`) es
 
 - Worker de API: despliegue correcto; arranque informado por Cloudflare de 110–168 ms.
 - Primer `/api/health` tras el despliegue inicial: 6,7 s; tres llamadas siguientes: 171–293 ms.
-- Se retiró la auditoría completa de datos del camino de reconexión del Durable Object y se verifican los índices en paralelo. Primera medición tras ese cambio: 737 ms. Hace falta repetirla tras inactividad real antes de afirmar una latencia mínima.
+- Se retiró la auditoría completa de datos del camino de reconexión del Durable Object y se verifican los índices en paralelo. Primera medición tras ese cambio: 737 ms.
+- Una medición posterior, tras más de tres minutos sin solicitudes, respondió en 354 ms. Aún no es una garantía de latencia para todas las reactivaciones o regiones.
 - Frontend staging con binding interno: `/api/health` 200, MongoDB conectado, 284–288 ms en llamadas calientes.
 - Canchas y disponibilidad: 200 en Centro, Norte y Villa Allende, 500–670 ms por sede.
 - UI de agenda de Centro abrió y mostró cancha y horarios disponibles.
 - Dos cuentas QA nuevas intentaron reservar simultáneamente la misma franja de Centro: respuestas 201 y 409. La reserva creada se canceló con 200. El acceso de la cuenta a sedes de la otra organización devolvió 404; la cancha pública de Villa Allende respondió 200.
+- La URL directa de la API devolvió 404 al pedir canchas sin `X-PadelBook-Proxy`.
 - Suite local: 32 pruebas aprobadas. `npm audit fix` dejó 0 avisos en el lockfile usado por esta rama.
 
 ## Antes de mover producción
