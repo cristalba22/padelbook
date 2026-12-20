@@ -282,14 +282,14 @@ export const ScheduleBlock = mongoose.model("ScheduleBlock", scheduleBlockSchema
 export const Teacher = mongoose.model("Teacher", teacherSchema);
 export const SlotClaim = mongoose.model("SlotClaim", slotClaimSchema);
 
-export async function connectDb() {
+export async function connectDb({ checkData = true } = {}) {
   if (!MONGODB_URI) {
     throw new Error("Falta MONGODB_URI. Configura MongoDB Atlas o una instancia local en .env.");
   }
   if (PADELBOOK_OPERATING_MODE === "multiclub") mongoose.set("autoIndex", false);
   await mongoose.connect(MONGODB_URI, { dbName: MONGODB_DB_NAME, serverSelectionTimeoutMS: 10000 });
   if (PADELBOOK_OPERATING_MODE === "multiclub") {
-    await assertTenantIndexesReady(mongoose.connection.db);
+    await assertTenantIndexesReady(mongoose.connection.db, { checkData });
     return;
   }
   await assertLegacySingleVenue();

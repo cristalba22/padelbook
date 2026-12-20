@@ -92,10 +92,13 @@ export async function migrateTenantIndexes(db, { dryRun = true } = {}) {
   return report;
 }
 
-export async function assertTenantIndexesReady(db) {
-  await assertScopedData(db);
+export async function assertTenantIndexesReady(db, { checkData = true } = {}) {
+  if (checkData) await assertScopedData(db);
+  const names = [...new Set(specs.map((spec) => spec.collection))];
+  const indexesByCollection = new Map(await Promise.all(names.map(async (name) =>
+    [name, await indexesOrEmpty(db.collection(name))])));
   for (const spec of specs) {
-    const indexes = await indexesOrEmpty(db.collection(spec.collection));
+    const indexes = indexesByCollection.get(spec.collection);
     const current = indexes.find((item) => item.name === spec.name);
     if (!current?.unique || !sameKey(current.key, spec.key) ||
       !sameKey(current.partialFilterExpression || null, spec.partialFilterExpression || null)) {

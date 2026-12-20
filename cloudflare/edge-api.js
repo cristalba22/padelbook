@@ -12,7 +12,7 @@ export class MulticlubApi extends DurableObject {
 
   async fetch(request) {
     if (dbState() !== "connected") {
-      this.connection ??= connectDb().finally(() => {
+      this.connection ??= connectDb({ checkData: false }).finally(() => {
         this.connection = null;
       });
       try {

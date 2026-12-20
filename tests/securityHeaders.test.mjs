@@ -32,6 +32,23 @@ test("Cloudflare no sirve el HTML de la SPA cuando la API no está configurada",
   assert.equal((await response.json()).message, "La API del club no está configurada.");
 });
 
+test("el service binding de staging entrega la API con el secreto interno", async () => {
+  let forwarded;
+  const env = {
+    API_PROXY_SECRET: "staging-test-secret",
+    EDGE_API: { fetch: async (request) => {
+      forwarded = request;
+      return Response.json({ ok: true, database: "connected" });
+    } },
+  };
+  const response = await worker.fetch(new Request("https://padelbook-staging.example/api/health?probe=1"), env);
+  assert.equal(response.status, 200);
+  assert.equal(new URL(forwarded.url).pathname, "/api/health");
+  assert.equal(new URL(forwarded.url).search, "?probe=1");
+  assert.equal(forwarded.headers.get("X-PadelBook-Proxy"), env.API_PROXY_SECRET);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
 test("solo staging impide la indexación de la página", async () => {
   const assets = { fetch: async () => new Response("<html></html>", { headers: { "content-type": "text/html" } }) };
   const staging = await worker.fetch(new Request("https://padelbook-staging.example/clubes"), { ASSETS: assets, PADELBOOK_STAGING: "true" });
