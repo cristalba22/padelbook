@@ -33,9 +33,9 @@ export async function apiRequest(path, options = {}) {
   return payload;
 }
 
-export async function checkApiHealth(timeoutMs = 5000) {
+export async function checkApiHealth(timeoutMs = 5000, signal) {
   try {
-    const response = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(timeoutMs), cache: "no-store", credentials: "include" });
+    const response = await fetch(`${API_BASE}/health`, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs), cache: "no-store", credentials: "include" });
     const contentType = response.headers.get("content-type") || "";
     if (!response.ok || !contentType.includes("application/json")) return { ok: false, status: response.status };
     const health = await response.json();

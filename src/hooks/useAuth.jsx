@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest, checkApiHealth, setCsrfToken } from "../utils/apiClient.js";
 import { safeRead, safeRemove, safeWrite } from "../utils/storage.js";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -49,54 +49,68 @@ export function AuthProvider({ children }) {
   const [apiOnline, setApiOnline] = useState(false);
   const [apiReady, setApiReady] = useState(false);
   const [apiError, setApiError] = useState(false);
+  const activeConnection = useRef(null);
+  const connecting = useRef(false);
 
   const initialize = useCallback(async (isActive) => {
+    activeConnection.current?.abort();
+    const controller = new AbortController();
+    activeConnection.current = controller;
+    connecting.current = true;
+    const current = () => isActive() && !controller.signal.aborted;
     setApiReady(false);
     setApiOnline(false);
     setApiError(false);
-    let online = false;
-    const attempts = configuredApi ? 3 : 1;
-    for (let attempt = 0; attempt < attempts && isActive(); attempt += 1) {
-      const health = await checkApiHealth(configuredApi ? 30000 : 5000);
-      online = health.ok;
-      if (online || health.status === 429 || health.status === 403 || !isActive()) break;
-      if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 1500));
-    }
-    if (!isActive()) return;
-    if (configuredApi && !online) {
-      setApiError(true);
-      return;
-    }
-    if (online) {
-      try {
-        const { user: profile, csrfToken } = await apiRequest("/auth/me", { signal: AbortSignal.timeout(15000), notifyAuthExpired: false });
-        if (!isActive()) return;
-        setCsrfToken(csrfToken);
-        setUser(profile);
-        safeRemove(AUTH_KEY);
-      } catch (error) {
-        if (!isActive()) return;
-        if (error.status !== 401 && configuredApi) {
-          setApiError(true);
-          return;
-        }
-        setUser(null);
-        safeRemove(AUTH_KEY);
+    try {
+      let online = false;
+      const attempts = configuredApi ? 3 : 1;
+      for (let attempt = 0; attempt < attempts && current(); attempt += 1) {
+        const health = await checkApiHealth(configuredApi ? 30000 : 5000, controller.signal);
+        online = health.ok;
+        if (online || health.status === 429 || health.status === 403 || !current()) break;
+        if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 1500));
       }
+      if (!current()) return;
+      if (configuredApi && !online) {
+        setApiError(true);
+        return;
+      }
+      if (online) {
+        try {
+          const { user: profile, csrfToken } = await apiRequest("/auth/me", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]), notifyAuthExpired: false });
+          if (!current()) return;
+          setCsrfToken(csrfToken);
+          setUser(profile);
+          safeRemove(AUTH_KEY);
+        } catch (error) {
+          if (!current()) return;
+          if (error.status !== 401 && configuredApi) {
+            setApiError(true);
+            return;
+          }
+          setUser(null);
+          safeRemove(AUTH_KEY);
+        }
+      }
+      if (!current()) return;
+      setApiOnline(online);
+      setApiError(false);
+      setApiReady(true);
+    } finally {
+      if (activeConnection.current === controller) connecting.current = false;
     }
-    if (!isActive()) return;
-    setApiOnline(online);
-    setApiError(false);
-    setApiReady(true);
   }, [configuredApi]);
 
   useEffect(() => {
     let alive = true;
     initialize(() => alive);
-    return () => { alive = false; };
+    return () => { alive = false; activeConnection.current?.abort(); };
   }, [initialize]);
 
-  function retryApi() { initialize(() => true); }
+  function retryApi() {
+    if (connecting.current) return;
+    void initialize(() => true);
+  }
 
   useEffect(() => {
     const handleExpired = () => {

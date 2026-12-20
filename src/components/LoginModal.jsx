@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth.jsx";
 import PasswordField from "./PasswordField.jsx";
 
@@ -43,6 +43,8 @@ export default function LoginModal({ isOpen, onClose, onLoggedIn }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [recoverySent, setRecoverySent] = useState(false);
+  const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   if (!isOpen) return null;
 
@@ -73,6 +75,9 @@ export default function LoginModal({ isOpen, onClose, onLoggedIn }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
     setError("");
     setMessage("");
     try {
@@ -89,6 +94,9 @@ export default function LoginModal({ isOpen, onClose, onLoggedIn }) {
       close();
     } catch (err) {
       setError(err.message || "No pudimos completar el acceso.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
   };
 
@@ -181,7 +189,7 @@ export default function LoginModal({ isOpen, onClose, onLoggedIn }) {
             </Field>
             {mode !== "forgot" && <PasswordField id="access-password" value={password} onValueChange={setPassword} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "register" ? 12 : undefined} required showGenerator={mode === "register"} />}
 
-            <button type="submit" disabled={configuredApi && !apiReady} className="btn-primary w-full justify-center py-3 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={busy || (configuredApi && !apiReady)} className="btn-primary w-full justify-center py-3 disabled:cursor-not-allowed disabled:opacity-50">
               {mode === "login" ? "Entrar al panel" : mode === "register" ? "Crear cuenta de jugador" : "Enviar enlace seguro"}
             </button>
             {mode === "login" && apiOnline && <button type="button" onClick={() => changeMode("forgot")} className="w-full text-center text-xs font-bold text-slate-300 hover:text-lime-200">¿Olvidaste tu contraseña?</button>}
