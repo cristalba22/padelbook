@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "padelbook-edge-api-staging",
+  "main": "./cloudflare/edge-api.js",
+  "compatibility_date": "2026-09-18",
+  "vars": {
+    "NODE_ENV": "production",
+    "CLIENT_ORIGIN": "https://padelbook-staging.crisalbavideografo.workers.dev",
+    "PUBLIC_APP_ORIGIN": "https://padelbook-staging.crisalbavideografo.workers.dev"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PILOT_API", "class_name": "PilotApi" }
+    ]
+  },
+  "exports": {
+    "PilotApi": { "type": "durable-object", "storage": "sqlite" }
+  }
+}
