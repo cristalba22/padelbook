@@ -17,6 +17,7 @@ import { pathToFileURL } from "node:url";
 import { accountingDate, shiftClubDate, startOfClubMonth, startOfClubWeek, startOfClubYear } from "../src/utils/clubDate.js";
 import { API_PROXY_SECRET } from "./config.mjs";
 import { passwordEmailConfigured, sendBookingEmail, sendPasswordResetEmail } from "./email.mjs";
+import { scheduleBackgroundTask } from "./background.mjs";
 
 const app = express();
 const DUMMY_PASSWORD_HASH = "$2b$12$kajUr9U4847n7DuB42BPe.VIt0pgNS9JnYvVQsalhDnhlSvZeD3vy";
@@ -148,7 +149,7 @@ function publicCourt(court) {
 
 function queueBookingEmail(booking, action) {
   if (!booking?.userEmail) return;
-  void Setting.findOne().lean()
+  const task = Setting.findOne().lean()
     .then((settings) => sendBookingEmail({
       to: booking.userEmail,
       name: booking.playerName,
@@ -157,6 +158,7 @@ function queueBookingEmail(booking, action) {
       clubName: settings?.clubName || "PadelBook",
     }))
     .catch(() => console.error("BookingEmailDeliveryError"));
+  scheduleBackgroundTask(task);
 }
 
 app.get("/api", (_req, res) => {

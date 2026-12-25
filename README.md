@@ -37,7 +37,7 @@ Capturadas el 24 de septiembre de 2026. Inicio y reserva corresponden a la web p
 ## Arquitectura
 
 - **Interfaz:** React, Vite, React Router y Tailwind CSS; animaciones en CSS. Publicada en Cloudflare Workers.
-- **API:** Node.js y Express en Render. Cloudflare reenvía `/api` hacia ella mediante un secreto privado.
+- **API:** Node.js y Express en un Durable Object de Cloudflare, conectado al frontend mediante un service binding interno. Render permanece como alternativa de reversión.
 - **Datos:** MongoDB Atlas y Mongoose. La API usa transacciones para reservas y bloqueos.
 - **Acceso:** sesiones en cookie `HttpOnly`, `Secure` y `SameSite=Strict` en producción; CSRF, validación de entradas, límites de intentos y autorización por rol en el servidor.
 - **Operación:** pruebas automáticas y CI, healthcheck, chequeo periódico y workflow diario de backup cifrado. El procedimiento de restauración se prueba automáticamente con una base temporal; la restauración de un backup real de Atlas debe verificarse antes de operar con el club.

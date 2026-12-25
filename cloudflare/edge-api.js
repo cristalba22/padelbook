@@ -1,7 +1,10 @@
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, waitUntil } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
 import { app } from "../server/index.mjs";
 import { connectDb, dbState } from "../server/db.mjs";
+import { setBackgroundTaskScheduler } from "../server/background.mjs";
+
+setBackgroundTaskScheduler(waitUntil);
 
 const port = 4000;
 app.listen(port);

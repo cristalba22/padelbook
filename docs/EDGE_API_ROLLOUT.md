@@ -1,19 +1,27 @@
-# API sin suspensión: validación antes del cambio
+# API del piloto en Cloudflare
 
-Render Free suspende la API tras un período sin tráfico. El Worker actual sirve el frontend, pero espera esa API para consultar la agenda. La alternativa sin cargo recurrente es ejecutar la API en un Durable Object de Cloudflare y conservar MongoDB Atlas. El código de `cloudflare/edge-api.js` es una prueba aislada; **la página pública continúa usando Render**.
+La web pública `padelbook.crisalbavideografo.workers.dev` sirve los mismos archivos del frontend que antes del cambio. Sus rutas `/api` usan el service binding `EDGE_API` hacia `padelbook-pilot-edge-api`. La API ejecuta Express en un Durable Object y conecta a la base `padelbook_club_piloto` de MongoDB Atlas. Render Free queda disponible para una reversión.
 
-## Condiciones para activar la API de Cloudflare
+El usuario de Atlas `padelbook_api` tiene `readWrite` solo sobre `padelbook_club_piloto`. En Cloudflare, `MONGODB_URI`, `JWT_SECRET`, `API_PROXY_SECRET`, `RESEND_API_KEY`, `PASSWORD_RESET_FROM` y `PASSWORD_RESET_REPLY_TO` son secretos del Worker de API. No se guardan en Git ni en variables `VITE_`. El Worker de frontend conserva su secreto de proxy. La API directa rechaza las rutas de negocio sin `X-PadelBook-Proxy`.
 
-1. Configurar en el Worker las variables `NODE_ENV=production`, `CLIENT_ORIGIN`, `PUBLIC_APP_ORIGIN` y `MONGODB_DB_NAME` del frontend y base de staging. El nombre de base en el archivo de staging es `padelbook_edge_staging` para evitar que el valor por defecto apunte a producción. Cargar como **secretos**, nunca en Git, `MONGODB_URI` (usuario limitado a la base de staging), `JWT_SECRET` y `API_PROXY_SECRET`. Configurar también `RESEND_API_KEY` y `PASSWORD_RESET_FROM` si se prueba recuperación de contraseña.
-2. Confirmar que la base de staging ya tiene sus índices y migraciones. El Durable Object solo conecta; no ejecuta `seedDatabase` ni migraciones por cada reactivación.
-3. En staging, comprobar disponibilidad, registro, inicio/cierre de sesión, recuperación de contraseña, reserva, cancelación, bloqueo simultáneo desde recepción y rechazo de dos reservas para la misma franja. Comprobar también que una petición directa al Worker sin `X-PadelBook-Proxy` sea rechazada.
-4. Medir la primera carga tras inactividad, una carga caliente y los tiempos de lectura/escritura. Revisar errores de CPU y conexiones Atlas. La prueba de arranque sin MongoDB dio 117 ms, pero **no valida** todavía estas operaciones.
-5. Solo después, agregar un service binding desde el Worker del frontend a la API y hacer el cambio con rollback a Render. No copiar credenciales de producción a staging.
+## Verificación realizada
 
-El plan Workers Free tiene límites de solicitudes y CPU. Si la API o Atlas superan esos límites, no se puede prometer latencia inmediata y cero costo con esta arquitectura. No utilizar pings periódicos a Render como sustituto de una API siempre activa.
+- `/`, `/booking`, `/api/health`, `/api/courts`, `/api/availability`, `/api/teachers`, `/api/blocks`, `/api/tournaments` y `/api/settings` respondieron desde el dominio público. `/api/auth/me` rechazó correctamente la petición anónima.
+- La agenda mostró tres canchas, horarios futuros entre 09:00 y 22:00, precio para 1:30 h y el paso de acceso antes de confirmar. El correo de recuperación llegó a una cuenta propia.
+- Se revisaron home y reserva en un ancho móvil de 390 px, sin desborde horizontal. Torneos, Comunidad y Mis turnos cargaron sin errores de consola en el recorrido anónimo.
+- Las 21 pruebas locales pasaron y `npm audit --omit=dev` informó cero vulnerabilidades conocidas. Las seis ejecuciones recientes del control de salud de GitHub terminaron correctamente al revisar el historial.
 
-## Piloto actual
+No se creó una reserva de prueba en la base del piloto: faltan credenciales de una cuenta de prueba productiva para recorrer el panel y confirmar una reserva sin tocar datos de un jugador real. El ensayo de concurrencia 201/409 y la cancelación se completaron en staging multiclub, con otra base.
 
-El Worker de producción propuesto es `padelbook-pilot-edge-api` (`wrangler.pilot-edge.jsonc`) y apunta exclusivamente a `padelbook_club_piloto`. El frontend usaría `wrangler.pilot-cutover.jsonc` con un binding interno `EDGE_API`; la configuración habitual `wrangler.jsonc` conserva Render. La API directa requiere `X-PadelBook-Proxy` para las rutas de negocio.
+## Despliegue y reversión
 
-En staging **multiclub**, que tiene su propia base y su propio código, se validó el mismo patrón de Workers: conexión a Atlas, tres sedes, doble reserva concurrente con respuestas 201/409 y cancelación. Esa prueba no sustituye una verificación de lectura, inicio de sesión y agenda sobre la base del piloto. La página pública no debe cambiar de backend hasta completarla. Guardar en Cloudflare como secretos `MONGODB_URI`, `JWT_SECRET` y `API_PROXY_SECRET` **de producción** únicamente tras autorización específica; no publicarlos en Git ni en logs.
+Desde un checkout con el frontend compilado y los secretos ya configurados:
+
+```sh
+npx wrangler deploy --config wrangler.pilot-edge.jsonc --keep-vars
+npx wrangler deploy --config wrangler.pilot-cutover.jsonc --keep-vars
+```
+
+Si la API de Cloudflare falla, volver el frontend a Render con `npx wrangler deploy --config wrangler.jsonc --keep-vars`. Verificar `/api/health` y `/api/courts` después de cada cambio. No restaurar MongoDB para revertir el servidor: ambos apuntan a la misma base del piloto.
+
+Workers y Atlas siguen en planes gratuitos con límites de uso. Eliminar el arranque de Render Free no equivale a prometer latencia constante ante fallas de red, límites de cuota o interrupciones de Atlas.
